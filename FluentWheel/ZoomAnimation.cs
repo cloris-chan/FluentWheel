@@ -1,3 +1,5 @@
+using Microsoft.VisualStudio.Text.Editor;
+
 namespace Cloris.FluentWheel;
 
 internal sealed class ZoomAnimation : AnimationBase
@@ -5,6 +7,12 @@ internal sealed class ZoomAnimation : AnimationBase
     private static readonly int[] _fixedZoomLevels = [20, 25, 35, 50, 75, 100, 125, 150, 175, 200, 250, 300, 350, 400];
 
     protected override double Duration => SettingsCache.ZoomDuration;
+
+    public void Pinch(double currentZoomLevel, double scaleRatio)
+    {
+        var start = HasPendingUpdate && !IsAnimating ? _targetValue : currentZoomLevel;
+        SetImmediateValue(currentZoomLevel, ClampZoomLevel(start * scaleRatio));
+    }
 
     public void Zoom(double currentZoomLevel, double scale, bool useFixedZoomLevels)
     {
@@ -45,12 +53,9 @@ internal sealed class ZoomAnimation : AnimationBase
         }
         else
         {
-            return Math.Round(baseZoomLevel + (baseZoomLevel * scale)) switch
-            {
-                < 20 => 20,
-                > 400 => 400,
-                var level => level,
-            };
+            return ClampZoomLevel(Math.Round(baseZoomLevel + (baseZoomLevel * scale)));
         }
     }
+
+    private static double ClampZoomLevel(double level) => Math.Max(ZoomConstants.MinZoom, Math.Min(ZoomConstants.MaxZoom, level));
 }

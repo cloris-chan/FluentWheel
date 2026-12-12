@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <PackageManifest Version="2.0.0" xmlns="http://schemas.microsoft.com/developer/vsx-schema/2011" xmlns:d="http://schemas.microsoft.com/developer/vsx-schema-design/2011">
   <Metadata>
-    <Identity Id="F0A2F81C-BBEC-466B-A7FC-99A68A969B02" Version="3.0.0" Language="en-US" Publisher="Cloris Chan" />
+    <Identity Id="F0A2F81C-BBEC-466B-A7FC-99A68A969B02" Version="3.1.0" Language="en-US" Publisher="Cloris Chan" />
     <DisplayName>Fluent Wheel</DisplayName>
-    <Description xml:space="preserve">Smooth scrolling and zooming extension for Visual Studio 2022 (17.14+) and Visual Studio 2026.</Description>
+    <Description xml:space="preserve">Smooth mouse wheel scrolling and zooming, two-finger scrolling, and pinch-to-zoom for Visual Studio 2022 (17.14+) and Visual Studio 2026.</Description>
     <MoreInfo>https://github.com/cloris-chan/FluentWheel</MoreInfo>
     <Icon>icon.png</Icon>
     <PreviewImage>icon.png</PreviewImage>

@@ -4,6 +4,12 @@ internal sealed class ScrollAnimation : AnimationBase
 {
     protected override double Duration => SettingsCache.ScrollDuration;
 
+    public void Pan(double distance)
+    {
+        var start = IsAnimating ? AppliedValue : _targetValue;
+        SetImmediateValue(AppliedValue, start + distance);
+    }
+
     public void Scroll(double distance)
     {
         if (distance == 0)

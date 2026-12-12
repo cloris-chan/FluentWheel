@@ -18,6 +18,13 @@ internal abstract class AnimationBase : IDisposable
 
     protected abstract double Duration { get; }
 
+    protected void SetImmediateValue(double appliedValue, double targetValue)
+    {
+        Reset(appliedValue);
+        _targetValue = targetValue;
+        _animatedValue = targetValue;
+    }
+
     protected void BeginAnimation(double startValue, double targetValue)
     {
         if (_disposed)

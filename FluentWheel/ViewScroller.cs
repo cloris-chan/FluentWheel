@@ -29,7 +29,7 @@ internal sealed class ViewScroller(TextViewAnimationState animationState) : IVie
             throw new ArgumentOutOfRangeException(nameof(distanceToScroll));
         }
 
-        if (animationState.CanQueueAnimation)
+        if (animationState.CanAnimateScroller)
         {
             WheelEngine.HorizontalScroll(animationState, distanceToScroll);
         }
@@ -46,7 +46,7 @@ internal sealed class ViewScroller(TextViewAnimationState animationState) : IVie
             throw new ArgumentOutOfRangeException(nameof(distanceToScroll));
         }
 
-        if (animationState.CanQueueAnimation)
+        if (animationState.CanAnimateScroller)
         {
             WheelEngine.VerticalScroll(animationState, distanceToScroll);
         }
@@ -58,7 +58,7 @@ internal sealed class ViewScroller(TextViewAnimationState animationState) : IVie
 
     public void ScrollViewportVerticallyByLine(ScrollDirection direction)
     {
-        if (!animationState.CanQueueAnimation)
+        if (!animationState.CanAnimateScroller)
         {
             _innerViewScroller.ScrollViewportVerticallyByLine(direction);
             return;
@@ -85,7 +85,7 @@ internal sealed class ViewScroller(TextViewAnimationState animationState) : IVie
             throw new ArgumentOutOfRangeException(nameof(count));
         }
 
-        if (!animationState.CanQueueAnimation)
+        if (!animationState.CanAnimateScroller)
         {
             _innerViewScroller.ScrollViewportVerticallyByLines(direction, count);
             return;

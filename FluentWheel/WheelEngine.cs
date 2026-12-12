@@ -6,6 +6,9 @@ using System.Windows.Interop;
 using System.Windows.Media;
 using Microsoft.VisualStudio.Shell;
 using Microsoft.VisualStudio.Text.Editor;
+using Windows.Win32;
+using Windows.Win32.UI.Input;
+using Windows.Win32.UI.WindowsAndMessaging;
 
 namespace Cloris.FluentWheel;
 
@@ -325,7 +328,7 @@ internal static class WheelEngine
         }
     }
 
-    private static void ActivateAnimation(TextViewAnimationState animationState)
+    internal static void ActivateAnimation(TextViewAnimationState animationState)
     {
         if (animationState.CanQueueAnimation && animationState.HasPendingUpdates)
         {
@@ -432,10 +435,31 @@ internal static class WheelEngine
     private sealed class WindowWheelHook(HwndSource source)
     {
         private readonly Dictionary<DependencyObject, HashSet<TextViewAnimationState>> _statesByElement = [];
+        private TouchpadInput? _touchpad;
+        private TouchpadPointerInput? _pointerInput;
 
         public bool IsEmpty => _statesByElement.Count == 0;
 
-        public void Attach() => source.AddHook(Hook);
+        public void Attach()
+        {
+            source.AddHook(Hook);
+            try
+            {
+                AppContext.TryGetSwitch("Switch.System.Windows.Input.Stylus.EnablePointerSupport", out var pointerSupport);
+                if (!pointerSupport)
+                {
+                    _pointerInput = TouchpadPointerInput.TryCreate(source.Handle, GetTouchpadTarget);
+                }
+                if (_pointerInput is null)
+                {
+                    _touchpad = new TouchpadInput(source.Handle);
+                }
+            }
+            catch (Exception ex)
+            {
+                ExtensionDiagnostics.TraceException("WindowWheelHook.AttachTouchpad", ex);
+            }
+        }
 
         public void Detach()
         {
@@ -443,6 +467,10 @@ internal static class WheelEngine
             {
                 source.RemoveHook(Hook);
             }
+            _touchpad?.Dispose();
+            _touchpad = null;
+            _pointerInput?.Dispose();
+            _pointerInput = null;
         }
 
         public void AddView(TextViewAnimationState animationState)
@@ -461,6 +489,8 @@ internal static class WheelEngine
             {
                 RemoveElement(hostControl, animationState);
             }
+            _touchpad?.RemoveView(animationState);
+            _pointerInput?.RemoveView(animationState);
         }
 
         private void AddElement(DependencyObject element, TextViewAnimationState animationState)
@@ -495,7 +525,40 @@ internal static class WheelEngine
 
             try
             {
+                if (msg == PInvoke.DM_POINTERHITTEST)
+                {
+                    var pointerId = unchecked((ushort)(long)wParam);
+                    if (_touchpad is not null && PInvoke.GetPointerType(pointerId, out var type)
+                        && type == POINTER_INPUT_TYPE.PT_TOUCHPAD && PInvoke.GetCursorPos(out var cursor)
+                        && _touchpad.TrySetContact(pointerId, GetTouchpadTarget(cursor)))
+                    {
+                        handled = true;
+                    }
+                    return default;
+                }
+
+                if (_pointerInput is not null && msg is (int)PInvoke.WM_POINTERDOWN or (int)PInvoke.WM_POINTERUPDATE
+                    or (int)PInvoke.WM_POINTERUP or (int)PInvoke.WM_POINTERCAPTURECHANGED)
+                {
+                    if (_pointerInput.ProcessPointer(msg, unchecked((ushort)(long)wParam)))
+                    {
+                        handled = true;
+                    }
+                    return default;
+                }
+
+                if (msg is (int)PInvoke.WM_STOPINERTIA or (int)PInvoke.WM_ENDINERTIA)
+                {
+                    _pointerInput?.StopInertia();
+                    return default;
+                }
+
                 if (msg != WM_MOUSEWHEEL && msg != WM_MOUSEHWHEEL)
+                {
+                    return default;
+                }
+
+                if (PInvoke.GetCurrentInputMessageSource(out var input) && input.deviceType == INPUT_MESSAGE_DEVICE_TYPE.IMDT_TOUCH)
                 {
                     return default;
                 }
@@ -506,6 +569,7 @@ internal static class WheelEngine
                     return default;
                 }
 
+                _pointerInput?.StopInertia();
                 var delta = (int)wParam >> 16;
                 var isAltPressed = Keyboard.IsKeyDown(Key.LeftAlt) || Keyboard.IsKeyDown(Key.RightAlt);
                 if (msg == WM_MOUSEWHEEL && (wParam & MK_CONTROL) == MK_CONTROL && animationState.CanZoom)
@@ -537,7 +601,11 @@ internal static class WheelEngine
             return default;
         }
 
-        private bool TryGetAnimationStateAtPoint(Point screenPoint, out TextViewAnimationState animationState)
+        private TextViewAnimationState? GetTouchpadTarget(System.Drawing.Point point) =>
+            Keyboard.Modifiers == ModifierKeys.None
+                && TryGetAnimationStateAtPoint(new Point(point.X, point.Y), out var target, editorContentOnly: true) ? target : null;
+
+        private bool TryGetAnimationStateAtPoint(Point screenPoint, out TextViewAnimationState animationState, bool editorContentOnly = false)
         {
             animationState = null!;
             if (source is not { IsDisposed: false, RootVisual: UIElement root })
@@ -552,11 +620,15 @@ internal static class WheelEngine
                 {
                     foreach (var state in states)
                     {
-                        if (state.CanQueueAnimation)
+                        if (state.CanQueueAnimation && (!editorContentOnly || hit == state.View.VisualElement))
                         {
                             animationState = state;
                             return true;
                         }
+                    }
+                    if (editorContentOnly)
+                    {
+                        break;
                     }
                 }
 
